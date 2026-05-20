@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoteRoom — Bình chọn Realtime</title>
+  <meta name="description" content="Hệ thống bình chọn realtime bảo mật với WebSocket và AES-256" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="page">
+    <nav class="navbar">
+      <div class="logo"><span class="logo-icon">🗳️</span> VoteRoom</div>
+      <a href="/create.html" class="btn btn-primary btn-sm" id="btn-create-nav">+ Tạo Poll</a>
+    </nav>
+
+    <main class="container" style="flex:1; padding-top:3rem; padding-bottom:3rem;">
+      <!-- Hero -->
+      <div class="text-center mb-4">
+        <h1 style="background:var(--gradient-brand);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
+          Bình Chọn Realtime
+        </h1>
+        <p class="mt-2" style="font-size:1.1rem; max-width:480px; margin:0.75rem auto 0;">
+          Tạo phòng bình chọn ngay lập tức. Kết quả cập nhật realtime qua WebSocket, bảo mật bằng AES-256.
+        </p>
+      </div>
+
+      <!-- Join room card -->
+      <div class="card card-gradient mb-3" id="join-card">
+        <h2 class="mb-2" style="font-size:1.2rem;">🔑 Tham gia phòng</h2>
+        <div class="form-group">
+          <label for="input-room-code">Mã phòng (6 ký tự)</label>
+          <input id="input-room-code" class="input" type="text"
+            placeholder="Nhập mã phòng... ví dụ: A3K9ZX"
+            maxlength="6" style="text-transform:uppercase; letter-spacing:0.15em; font-size:1.1rem;" />
+        </div>
+        <div class="form-group">
+          <label for="input-nickname">Nickname của bạn</label>
+          <input id="input-nickname" class="input" type="text"
+            placeholder="Nhập nickname..." maxlength="50" />
+        </div>
+        <div id="join-error" class="alert alert-error hidden"></div>
+        <button id="btn-join" class="btn btn-primary btn-lg btn-block">
+          <span id="btn-join-text">🚀 Tham gia phòng</span>
+          <div id="btn-join-spinner" class="spinner hidden"></div>
+        </button>
+      </div>
+
+      <!-- Divider -->
+      <div class="flex items-center gap-2 mb-3" style="color:var(--clr-text-3);">
+        <div class="divider" style="flex:1; margin:0;"></div>
+        <span style="font-size:0.85rem;">hoặc</span>
+        <div class="divider" style="flex:1; margin:0;"></div>
+      </div>
+
+      <!-- Create room CTA -->
+      <div class="card text-center">
+        <p class="mb-2" style="font-size:1rem; color:var(--clr-text);">Bạn muốn tổ chức bình chọn?</p>
+        <a href="/create.html" class="btn btn-secondary btn-lg" id="btn-create-main">
+          ✨ Tạo phòng của bạn
+        </a>
+      </div>
+
+      <!-- Feature highlights -->
+      <div class="mt-4" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:1rem;">
+        <div class="card text-center" style="padding:1.25rem;">
+          <div style="font-size:2rem; margin-bottom:0.5rem;">⚡</div>
+          <div style="font-weight:600; font-size:0.9rem;">Realtime</div>
+          <div class="text-muted text-sm">Kết quả hiện ngay qua WebSocket</div>
+        </div>
+        <div class="card text-center" style="padding:1.25rem;">
+          <div style="font-size:2rem; margin-bottom:0.5rem;">🔒</div>
+          <div style="font-weight:600; font-size:0.9rem;">AES-256</div>
+          <div class="text-muted text-sm">Vote được mã hóa trước khi gửi</div>
+        </div>
+        <div class="card text-center" style="padding:1.25rem;">
+          <div style="font-size:2rem; margin-bottom:0.5rem;">👥</div>
+          <div style="font-weight:600; font-size:0.9rem;">Đa người dùng</div>
+          <div class="text-muted text-sm">Hỗ trợ 100+ người cùng lúc</div>
+        </div>
+      </div>
+    </main>
+
+    <footer style="text-align:center; padding:1.5rem; color:var(--clr-text-3); font-size:0.82rem; border-top:1px solid var(--clr-border);">
+      Môn Lập Trình Mạng · VoteRoom v1.0
+    </footer>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const btnJoin = document.getElementById('btn-join');
+    const btnText = document.getElementById('btn-join-text');
+    const spinner = document.getElementById('btn-join-spinner');
+    const errorEl = document.getElementById('join-error');
+    const codeInput = document.getElementById('input-room-code');
+    const nicknameInput = document.getElementById('input-nickname');
+
+    codeInput.addEventListener('input', () => {
+      codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    });
+
+    btnJoin.addEventListener('click', async () => {
+      const code = codeInput.value.trim();
+      const nickname = nicknameInput.value.trim();
+      errorEl.classList.add('hidden');
+
+      if (code.length !== 6) { showError('Mã phòng phải đúng 6 ký tự'); return; }
+      if (!nickname) { showError('Vui lòng nhập nickname'); return; }
+
+      setLoading(true);
+      try {
+        const data = await API.joinRoom(code, { nickname });
+        // Lưu session vào sessionStorage
+        sessionStorage.setItem('session', JSON.stringify({
+          token: data.session.token,
+          id: data.session.id,
+          nickname: data.session.nickname,
+          has_voted: data.session.has_voted,
+          room_code: data.room.room_code,
+          room_id: data.room.id,
+        }));
+        sessionStorage.setItem('room', JSON.stringify(data.room));
+        window.location.href = `/vote.html?code=${code}`;
+      } catch (err) {
+        showError(err.message || 'Không thể tham gia phòng');
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    codeInput.addEventListener('keydown', (e) => e.key === 'Enter' && nicknameInput.focus());
+    nicknameInput.addEventListener('keydown', (e) => e.key === 'Enter' && btnJoin.click());
+
+    function showError(msg) {
+      errorEl.textContent = '⚠️ ' + msg;
+      errorEl.classList.remove('hidden');
+    }
+
+    function setLoading(on) {
+      btnJoin.disabled = on;
+      btnText.classList.toggle('hidden', on);
+      spinner.classList.toggle('hidden', !on);
+    }
+  </script>
+</body>
+</html>

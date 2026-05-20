@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kết quả — VoteRoom</title>
+  <meta name="description" content="Kết quả bình chọn realtime — VoteRoom" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="page">
+    <nav class="navbar">
+      <a href="/" class="logo"><span class="logo-icon">🗳️</span> VoteRoom</a>
+      <div class="flex items-center gap-2">
+        <div id="live-badge" class="badge badge-live">🔴 LIVE</div>
+        <span id="room-code-nav" class="badge badge-code">------</span>
+      </div>
+    </nav>
+
+    <!-- Loading -->
+    <div id="loading-view" class="loading-overlay">
+      <div class="spinner" style="width:36px;height:36px;border-width:3px;"></div>
+      <p>Đang tải kết quả...</p>
+    </div>
+
+    <!-- Main results -->
+    <main id="main-view" class="container hidden" style="flex:1; padding-top:1.5rem; padding-bottom:3rem;">
+
+      <!-- Header stats -->
+      <div class="card card-gradient mb-3">
+        <div class="flex justify-between items-center" style="flex-wrap:wrap; gap:1rem;">
+          <div>
+            <h1 id="room-title" style="font-size:1.3rem; margin-bottom:0.25rem;"></h1>
+            <div class="stat-row mt-1">
+              <div class="stat">🗳️ <strong id="total-votes">0</strong> lượt vote</div>
+              <div class="stat">👥 <strong id="participant-count">--</strong> người tham gia</div>
+            </div>
+          </div>
+          <div class="flex gap-2" style="flex-wrap:wrap;">
+            <button id="btn-export" class="btn btn-secondary btn-sm" onclick="exportCSV()">📋 Xuất CSV</button>
+            <button id="btn-share"  class="btn btn-secondary btn-sm" onclick="shareRoom()">🔗 Chia sẻ</button>
+            <button id="btn-close-room" class="btn btn-danger btn-sm hidden" onclick="closeRoom()">🔒 Đóng phòng</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Winner card (hiện khi phòng đóng) -->
+      <div id="winner-card" class="card text-center hidden mb-3"
+           style="border-color:rgba(99,102,241,0.4); background:rgba(99,102,241,0.08);">
+        <div style="font-size:2.5rem; margin-bottom:0.5rem;">🏆</div>
+        <h2 class="mb-1">Người chiến thắng!</h2>
+        <p id="winner-label" style="font-size:1.4rem; font-weight:700; color:var(--clr-primary-2); margin:0.5rem 0;"></p>
+        <p id="winner-stats" class="text-muted text-sm"></p>
+      </div>
+
+      <!-- Results chart -->
+      <div class="card mb-3">
+        <div class="flex justify-between items-center mb-3">
+          <h2 style="font-size:1rem;">📊 Kết quả bình chọn</h2>
+          <span id="status-badge" class="badge badge-live">🔴 Đang diễn ra</span>
+        </div>
+
+        <!-- Tab bar -->
+        <div class="tab-bar">
+          <button class="tab-btn active" id="tab-chart-btn" onclick="switchTab('chart')">📊 Biểu đồ</button>
+          <button class="tab-btn" id="tab-table-btn" onclick="switchTab('table')">📋 Bảng</button>
+        </div>
+
+        <!-- Chart tab -->
+        <div id="tab-chart" class="tab-panel active">
+          <div id="results-list">
+            <div class="loading-overlay" style="padding:2rem 0;">
+              <div class="spinner"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Table tab -->
+        <div id="tab-table" class="tab-panel">
+          <div id="results-table-wrap">
+            <p class="text-muted text-center" style="padding:1.5rem 0;">Chưa có dữ liệu</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigate -->
+      <div class="flex gap-2 mt-3" style="flex-wrap:wrap;">
+        <a id="link-vote" href="#" class="btn btn-secondary" style="flex:1;">🗳️ Tham gia vote</a>
+        <a href="/" class="btn btn-secondary" style="flex:1;">🏠 Trang chủ</a>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/crypto.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/socket.js"></script>
+  <script>
+    const params   = new URLSearchParams(location.search);
+    const roomCode = params.get('code')?.toUpperCase();
+    if (!roomCode) location.href = '/';
+
+    let roomData    = null;
+    let resultsData = null;
+    const sessionRaw = sessionStorage.getItem('session');
+    const session    = sessionRaw ? JSON.parse(sessionRaw) : null;
+
+    // ── Phase 4: Memoization state ─────────────────────────────────────────
+    // Tương đương useMemo — chỉ tính lại khi data thực sự thay đổi
+    let _lastResultsHash = null;   // Hash của resultsData để early-exit
+    let _lastTableHash   = null;   // Riêng cho table tab
+    let _rafPending      = false;  // Chống schedule nhiều rAF cùng lúc
+    let _pendingResults  = null;   // Buffer update chưa render (tương đương useCallback)
+    let prevVotes        = {};     // Track vote counts để flash animation
+
+    // ── Compute hash nhanh từ results (shallow) ──────────────────────────
+    // Tương đương dependency array của useMemo
+    function hashResults(results) {
+      if (!results?.options) return '';
+      return results.options.map(o => `${o.id}:${o.vote_count}`).join('|') +
+             `|total:${results.total_votes}`;
+    }
+
+    // ── Tab switching ───────────────────────────────────────────────
+    function switchTab(tab) {
+      document.getElementById('tab-chart').classList.toggle('active', tab === 'chart');
+      document.getElementById('tab-table').classList.toggle('active', tab === 'table');
+      document.getElementById('tab-chart-btn').classList.toggle('active', tab === 'chart');
+      document.getElementById('tab-table-btn').classList.toggle('active', tab === 'table');
+      // Render table khi switch sang — chỉ nếu data thay đổi (useMemo pattern)
+      if (tab === 'table' && resultsData) renderTableMemo(resultsData);
+    }
+
+    // ── Init ────────────────────────────────────────────────────────
+    async function init() {
+      try {
+        const [{ room }, results] = await Promise.all([
+          API.getRoom(roomCode),
+          API.getResults(roomCode),
+        ]);
+        roomData    = room;
+        resultsData = results;
+
+        document.getElementById('loading-view').classList.add('hidden');
+        document.getElementById('main-view').classList.remove('hidden');
+
+        document.getElementById('room-code-nav').textContent      = roomCode;
+        document.getElementById('room-title').textContent         = room.title;
+        document.getElementById('participant-count').textContent  = room.participant_count;
+        document.getElementById('link-vote').href                 = `/vote.html?code=${roomCode}`;
+        document.title = `Kết quả: ${room.title} — VoteRoom`;
+
+        renderResults(results, true);
+
+        if (room.status === 'closed') {
+          setClosedUI(results);
+        } else if (session?.room_code === roomCode && room.status === 'open') {
+          document.getElementById('btn-close-room').classList.remove('hidden');
+        }
+
+        // WebSocket live
+        if (room.status === 'open' && session?.token && session?.room_code === roomCode) {
+          SocketManager.joinRoom(roomCode, session.token, {
+            onJoined: (data) => {
+              document.getElementById('participant-count').textContent = data.participant_count;
+            },
+            // Phase 4: onResultUpdate — dùng scheduleRender để batch + debounce rAF
+            onResultUpdate: (data) => {
+              // data đã được decrypt trong socket.js (room-level key)
+              const newResults = data.results || data;
+              scheduleRender(newResults);
+              document.getElementById('total-votes').textContent =
+                newResults?.total_votes ?? newResults?.results?.total_votes ?? 0;
+            },
+            onRoomClosed: () => {
+              setClosedUI(resultsData);
+              launchConfetti();
+            },
+            onParticipantJoined: (data) => {
+              document.getElementById('participant-count').textContent = data.participant_count;
+            },
+          });
+        } else if (room.status === 'closed') {
+          document.getElementById('live-badge').classList.add('hidden');
+        }
+
+      } catch (e) {
+        document.getElementById('loading-view').innerHTML = `
+          <div style="text-align:center;">
+            <div style="font-size:3rem;">😕</div>
+            <h2>Không tìm thấy phòng</h2>
+            <p class="mt-2 text-muted">${e.message || ''}</p>
+            <a href="/" class="btn btn-primary mt-3">← Quay về</a>
+          </div>`;
+      }
+    }
+
+    // ── Phase 4: scheduleRender — Batch + debounce rAF ──────────────────
+    // Tương đương useCallback — giữ reference ổn định, chỉ thực thi 1 lần/frame
+    // Nếu nhiều result_update đến trong cùng 1 frame → chỉ render lần cuối
+    function scheduleRender(newResults) {
+      _pendingResults = newResults; // ghi đè buffer với data mới nhất
+
+      if (_rafPending) return; // đã có rAF đang chờ → bỏ qua, lần này sẽ dùng data mới nhất
+      _rafPending = true;
+
+      requestAnimationFrame(() => {
+        _rafPending = false;
+        const toRender = _pendingResults;
+        _pendingResults = null;
+
+        if (!toRender) return;
+
+        // Phase 4: Early-exit nếu data không thay đổi (useMemo dependency check)
+        const newHash = hashResults(toRender);
+        if (newHash === _lastResultsHash) {
+          console.debug('[Render] Early-exit: data không đổi, bỏ qua re-render');
+          return;
+        }
+        _lastResultsHash = newHash;
+
+        // Update resultsData cho các feature khác (exportCSV, etc.)
+        resultsData = toRender;
+
+        renderResults(toRender, false);
+
+        // Chỉ re-render table nếu tab table đang active
+        const tableActive = document.getElementById('tab-table').classList.contains('active');
+        if (tableActive) renderTableMemo(toRender);
+      });
+    }
+
+    // ── Render chart ────────────────────────────────────────────────
+    // Phase 4: isFirstRender=true → full rebuild DOM
+    //          isFirstRender=false → chỉ update values (không innerHTML lại)
+    function renderResults(results, isFirstRender) {
+      const list  = document.getElementById('results-list');
+      const total = results.total_votes || 0;
+      document.getElementById('total-votes').textContent = total;
+
+      if (!results.options || results.options.length === 0) {
+        list.innerHTML = '<p class="text-muted text-center" style="padding:1.5rem 0;">Chưa có vote nào</p>';
+        return;
+      }
+
+      // Phase 4: computeRankings — tính toán nặng tách riêng, dễ cache
+      const { sorted, maxCount } = computeRankings(results.options);
+
+      if (isFirstRender) {
+        // First render: xây dựng DOM đầy đủ + stagger animation
+        list.innerHTML = results.options.map((opt, i) => {
+          const pct       = total > 0 ? Math.round((opt.vote_count / total) * 100) : 0;
+          const isLeading = opt.vote_count === maxCount && maxCount > 0;
+          return `
+            <div class="result-item" style="--stagger-delay:${i * 80}ms" data-id="${opt.id}">
+              <div class="result-header">
+                <span class="result-label">${escHtml(opt.label)} ${isLeading ? '👑' : ''}</span>
+                <div class="result-stats">
+                  <span class="result-count" id="cnt-${opt.id}">${opt.vote_count} vote${opt.vote_count !== 1 ? 's' : ''}</span>
+                  <span class="result-pct"   id="pct-${opt.id}">${pct}%</span>
+                </div>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="bar-${opt.id}" data-pct="${pct}" style="width:0%;"></div>
+              </div>
+            </div>`;
+        }).join('');
+
+        // Animate bars after DOM paint (double rAF để chắc chắn browser đã layout)
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          list.querySelectorAll('.progress-fill').forEach((bar) => {
+            bar.style.width = bar.dataset.pct + '%';
+          });
+        }));
+
+        // Init prevVotes tracker
+        results.options.forEach((o) => { prevVotes[o.id] = o.vote_count; });
+        // Set hash sau first render
+        _lastResultsHash = hashResults(results);
+
+      } else {
+        // Phase 4: Update-only — KHÔNG innerHTML lại toàn bộ
+        // Gom tất cả DOM mutation vào 1 batch (đã ở trong rAF từ scheduleRender)
+        results.options.forEach((opt) => {
+          const pct       = total > 0 ? Math.round((opt.vote_count / total) * 100) : 0;
+          const isLeading = opt.vote_count === maxCount && maxCount > 0;
+
+          // Lấy các DOM node đã tồn tại — không tạo mới
+          const bar   = document.getElementById(`bar-${opt.id}`);
+          const cnt   = document.getElementById(`cnt-${opt.id}`);
+          const pctEl = document.getElementById(`pct-${opt.id}`);
+          const label = document.querySelector(`.result-item[data-id="${opt.id}"] .result-label`);
+
+          if (bar) {
+            bar.style.width = `${pct}%`;
+            // Flash animation chỉ khi vote count thực sự thay đổi
+            if (prevVotes[opt.id] !== opt.vote_count) {
+              bar.classList.remove('flash');
+              void bar.offsetWidth; // force reflow để restart animation
+              bar.classList.add('flash');
+            }
+          }
+          if (cnt) cnt.textContent = `${opt.vote_count} vote${opt.vote_count !== 1 ? 's' : ''}`;
+          if (pctEl) pctEl.textContent = `${pct}%`;
+          if (label) label.innerHTML = `${escHtml(opt.label)} ${isLeading ? '👑' : ''}`;
+
+          prevVotes[opt.id] = opt.vote_count;
+        });
+      }
+    }
+
+    // ── Phase 4: computeRankings — tách logic nặng ra hàm riêng ──────────
+    // Tương đương useMemo: gọi hàm độc lập, dễ cache nếu cần
+    function computeRankings(options) {
+      const sorted   = [...options].sort((a, b) => b.vote_count - a.vote_count);
+      const maxCount = sorted[0]?.vote_count || 0;
+      return { sorted, maxCount };
+    }
+
+    // ── Phase 4: renderTableMemo — early-exit nếu data không đổi ─────────
+    // Tương đương useMemo cho table: chỉ rebuild innerHTML khi hash thay đổi
+    function renderTableMemo(results) {
+      const newHash = hashResults(results);
+      if (newHash === _lastTableHash) {
+        console.debug('[Table] Early-exit: data không đổi');
+        return;
+      }
+      _lastTableHash = newHash;
+      renderTable(results);
+    }
+
+    // ── Render table ────────────────────────────────────────────────
+    function renderTable(results) {
+      const wrap  = document.getElementById('results-table-wrap');
+      const total = results.total_votes || 0;
+      if (!results.options?.length) {
+        wrap.innerHTML = '<p class="text-muted text-center" style="padding:1.5rem 0;">Chưa có vote nào</p>';
+        return;
+      }
+      const { sorted } = computeRankings(results.options);
+      wrap.innerHTML = `
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Lựa chọn</th>
+              <th>Votes</th>
+              <th>Tỉ lệ</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${sorted.map((opt, i) => {
+              const pct = total > 0 ? Math.round((opt.vote_count / total) * 100) : 0;
+              const rankClass = i < 3 ? `rank-${i+1}` : '';
+              return `<tr>
+                <td><span class="rank-badge ${rankClass}">${i+1}</span></td>
+                <td>${escHtml(opt.label)}</td>
+                <td><strong>${opt.vote_count}</strong></td>
+                <td><strong style="color:var(--clr-primary-2);">${pct}%</strong></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    // ── Closed UI ───────────────────────────────────────────────────
+    function setClosedUI(results) {
+      document.getElementById('live-badge').classList.add('hidden');
+      document.getElementById('status-badge').className = 'badge badge-closed';
+      document.getElementById('status-badge').textContent = '🔒 Đã kết thúc';
+      document.getElementById('btn-close-room').classList.add('hidden');
+
+      if (results?.options?.length) {
+        const { sorted } = computeRankings(results.options);
+        const winner = sorted[0];
+        document.getElementById('winner-card').classList.remove('hidden');
+        document.getElementById('winner-label').textContent = winner.label;
+        const total = results.total_votes || 0;
+        const pct   = total > 0 ? Math.round((winner.vote_count / total) * 100) : 0;
+        document.getElementById('winner-stats').textContent =
+          `${winner.vote_count} votes — ${pct}% tổng số phiếu`;
+      }
+    }
+
+    // ── Confetti ─────────────────────────────────────────────────────
+    function launchConfetti() {
+      const wrap = document.createElement('div');
+      wrap.className = 'confetti-wrap';
+      document.body.appendChild(wrap);
+      const colors = ['#6366f1','#06b6d4','#10b981','#f59e0b','#ec4899','#fff'];
+      for (let i = 0; i < 80; i++) {
+        const p = document.createElement('div');
+        p.className = 'confetti-piece';
+        p.style.cssText = `
+          left:${Math.random()*100}%;
+          background:${colors[Math.floor(Math.random()*colors.length)]};
+          animation-duration:${1.5 + Math.random()*2.5}s;
+          animation-delay:${Math.random()*1}s;
+          transform:scale(${0.5 + Math.random()});
+          border-radius:${Math.random() > 0.5 ? '50%' : '2px'};`;
+        wrap.appendChild(p);
+      }
+      setTimeout(() => wrap.remove(), 4000);
+    }
+
+    // ── Actions ─────────────────────────────────────────────────────
+    async function closeRoom() {
+      if (!confirm('Bạn có chắc muốn đóng phòng này?')) return;
+      try {
+        await API.closeRoom(roomCode);
+        Toast.success('Đã đóng phòng');
+      } catch (e) { Toast.error(e.message || 'Không thể đóng phòng'); }
+    }
+
+    function exportCSV() {
+      if (!resultsData?.options) return;
+      const rows = [['Hạng','Lựa chọn','Votes','Phần trăm']];
+      const { sorted } = computeRankings(resultsData.options);
+      const total  = resultsData.total_votes || 0;
+      sorted.forEach((o, i) => {
+        const pct = total > 0 ? Math.round((o.vote_count / total) * 100) : 0;
+        rows.push([i+1, o.label, o.vote_count, `${pct}%`]);
+      });
+      const csv  = rows.map((r) => r.map((c) => `"${c}"`).join(',')).join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url; a.download = `voting-${roomCode}-results.csv`; a.click();
+      URL.revokeObjectURL(url);
+      Toast.success('Đã xuất CSV');
+    }
+
+    function shareRoom() {
+      const url = `${location.origin}/vote.html?code=${roomCode}`;
+      navigator.clipboard.writeText(url)
+        .then(() => Toast.success('Đã sao chép link tham gia'))
+        .catch(() => prompt('Link tham gia:', url));
+    }
+
+    function escHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    init();
+  </script>
+</body>
+</html>

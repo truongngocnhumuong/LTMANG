@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tạo Poll — VoteRoom</title>
+  <meta name="description" content="Tạo phòng bình chọn realtime với VoteRoom — nhanh, bảo mật, không cần đăng ký" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="page">
+    <nav class="navbar">
+      <a href="/" class="logo"><span class="logo-icon">🗳️</span> VoteRoom</a>
+      <span class="badge" style="background:rgba(99,102,241,0.1);color:var(--clr-primary-2);border:1px solid rgba(99,102,241,0.3);">✨ Tạo Poll</span>
+    </nav>
+
+    <main class="container" style="flex:1; padding-top:2rem; padding-bottom:3rem;">
+
+      <!-- ── Success View ─────────────────────────────────── -->
+      <div id="success-view" class="hidden">
+        <div class="card card-gradient text-center mb-3">
+          <div style="font-size:3.5rem; margin-bottom:1rem; animation: pop-in 0.5s cubic-bezier(0.175,0.885,0.32,1.275);">🎉</div>
+          <h2 class="mb-2">Phòng đã được tạo!</h2>
+          <p class="mb-3">Chia sẻ mã phòng này cho mọi người:</p>
+          <div class="room-code-display">
+            <div id="created-room-code" class="room-code-big">------</div>
+          </div>
+          <div class="flex gap-2 mt-2" style="justify-content:center; flex-wrap:wrap;">
+            <button id="btn-copy-code" class="btn btn-secondary" onclick="copyCode()">📋 Sao chép mã</button>
+            <button class="btn btn-secondary" onclick="copyLink()">🔗 Sao chép link</button>
+          </div>
+        </div>
+        <div class="flex gap-2 mb-2" style="flex-wrap:wrap;">
+          <a id="link-vote" href="#" class="btn btn-primary btn-lg" style="flex:1;">🗳️ Vào phòng vote</a>
+          <a id="link-results" href="#" class="btn btn-secondary btn-lg" style="flex:1;">📊 Xem kết quả</a>
+        </div>
+        <div class="text-center">
+          <button class="btn btn-secondary btn-sm" onclick="resetForm()">➕ Tạo phòng mới</button>
+        </div>
+      </div>
+
+      <!-- ── Create Form ─────────────────────────────────── -->
+      <div id="create-form">
+        <div style="margin-bottom:1.75rem;">
+          <h1 style="font-size:1.7rem; margin-bottom:0.4rem;">✨ Tạo phòng bình chọn</h1>
+          <p>Điền thông tin để tạo poll cho mọi người tham gia — miễn phí, realtime, bảo mật AES-256.</p>
+        </div>
+
+        <!-- Thông tin cơ bản -->
+        <div class="card mb-3">
+          <h3 class="mb-3">📝 Thông tin cơ bản</h3>
+
+          <div class="form-group">
+            <label for="inp-title">Câu hỏi / Tiêu đề poll *</label>
+            <input id="inp-title" class="input" type="text"
+              placeholder="Ví dụ: Ngôn ngữ lập trình bạn yêu thích nhất?" maxlength="200"
+              oninput="clearFieldError(this)" />
+            <span class="field-error hidden" id="err-title"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="inp-description">Mô tả (tùy chọn)</label>
+            <textarea id="inp-description" class="input" rows="2"
+              placeholder="Thêm mô tả cho câu hỏi..."></textarea>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="inp-host">Tên của bạn (Host) *</label>
+            <input id="inp-host" class="input" type="text"
+              placeholder="Tên host..." maxlength="50"
+              oninput="clearFieldError(this)" />
+            <span class="field-error hidden" id="err-host"></span>
+          </div>
+        </div>
+
+        <!-- Các lựa chọn -->
+        <div class="card mb-3">
+          <div class="flex justify-between items-center mb-3">
+            <h3>🔘 Các lựa chọn *</h3>
+            <span id="option-count-badge" class="badge" style="background:rgba(99,102,241,0.1);color:var(--clr-primary-2);">2/10</span>
+          </div>
+
+          <div id="options-list">
+            <div class="option-input-row">
+              <span class="option-drag-handle">⠿</span>
+              <input class="input option-input" type="text" placeholder="Lựa chọn 1" maxlength="100" />
+              <button class="btn btn-danger btn-sm remove-option-btn" onclick="removeOption(this)" disabled>✕</button>
+            </div>
+            <div class="option-input-row">
+              <span class="option-drag-handle">⠿</span>
+              <input class="input option-input" type="text" placeholder="Lựa chọn 2" maxlength="100" />
+              <button class="btn btn-danger btn-sm remove-option-btn" onclick="removeOption(this)" disabled>✕</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 mt-2">
+            <button id="btn-add-option" class="btn btn-secondary btn-sm" onclick="addOption()">+ Thêm lựa chọn</button>
+            <span class="text-sm text-muted">Tối đa 10 lựa chọn</span>
+          </div>
+          <span class="field-error hidden" id="err-options"></span>
+        </div>
+
+        <!-- Thời gian -->
+        <div class="card mb-3">
+          <h3 class="mb-3">⏱️ Thời gian bình chọn</h3>
+          <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+            <label class="option-item selected" style="cursor:pointer; flex:1; min-width:120px;" id="time-unlimited">
+              <input type="radio" name="time" value="" style="display:none;" checked />
+              <div class="option-radio"></div>
+              <span class="option-label">♾️ Vô hạn</span>
+            </label>
+            <label class="option-item" style="cursor:pointer; flex:1; min-width:120px;" id="time-5">
+              <input type="radio" name="time" value="5" style="display:none;" />
+              <div class="option-radio"></div>
+              <span class="option-label">⏱ 5 phút</span>
+            </label>
+            <label class="option-item" style="cursor:pointer; flex:1; min-width:120px;" id="time-10">
+              <input type="radio" name="time" value="10" style="display:none;" />
+              <div class="option-radio"></div>
+              <span class="option-label">⏱ 10 phút</span>
+            </label>
+            <label class="option-item" style="cursor:pointer; flex:1; min-width:120px;" id="time-30">
+              <input type="radio" name="time" value="30" style="display:none;" />
+              <div class="option-radio"></div>
+              <span class="option-label">⏱ 30 phút</span>
+            </label>
+            <label class="option-item" style="cursor:pointer; flex:1; min-width:120px;" id="time-custom">
+              <input type="radio" name="time" value="custom" style="display:none;" />
+              <div class="option-radio"></div>
+              <span class="option-label">✏️ Tùy chỉnh</span>
+            </label>
+          </div>
+          <div id="custom-time-wrap" class="custom-time-wrap hidden">
+            <label style="font-size:0.88rem; color:var(--clr-text-2); text-transform:none; letter-spacing:0;">Số phút:</label>
+            <input id="inp-custom-minutes" type="number" min="1" max="1440" placeholder="60" />
+            <span class="text-sm text-muted">phút (tối đa 1440)</span>
+          </div>
+        </div>
+
+        <div id="create-error" class="alert alert-error hidden"></div>
+
+        <button id="btn-create" class="btn btn-primary btn-lg btn-block" onclick="handleCreate()">
+          <span id="btn-create-text">🚀 Tạo phòng ngay</span>
+          <div id="btn-create-spinner" class="spinner hidden"></div>
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Inline field-error style -->
+  <style>
+    .field-error { font-size: 0.8rem; color: var(--clr-danger); margin-top: 0.25rem; }
+    .input.error { border-color: var(--clr-danger); box-shadow: 0 0 0 3px rgba(239,68,68,0.15); }
+  </style>
+
+  <script src="/js/api.js"></script>
+  <script>
+    let createdRoomCode = '';
+
+    // ── Radio time selection ───────────────────────────────────────
+    document.querySelectorAll('input[name="time"]').forEach((radio) => {
+      radio.closest('label').addEventListener('click', () => {
+        document.querySelectorAll('input[name="time"]').forEach((r) => {
+          r.closest('label').classList.remove('selected');
+        });
+        radio.checked = true;
+        radio.closest('label').classList.add('selected');
+        // Hiện/ẩn custom input
+        const customWrap = document.getElementById('custom-time-wrap');
+        customWrap.classList.toggle('hidden', radio.value !== 'custom');
+      });
+    });
+
+    // ── Option management ──────────────────────────────────────────
+    function addOption() {
+      const list = document.getElementById('options-list');
+      const count = list.querySelectorAll('.option-input-row').length;
+      if (count >= 10) return;
+      const row = document.createElement('div');
+      row.className = 'option-input-row';
+      row.innerHTML = `
+        <span class="option-drag-handle">⠿</span>
+        <input class="input option-input" type="text" placeholder="Lựa chọn ${count + 1}" maxlength="100" />
+        <button class="btn btn-danger btn-sm remove-option-btn" onclick="removeOption(this)">✕</button>`;
+      list.appendChild(row);
+      updateOptionUI();
+      row.querySelector('input').focus();
+    }
+
+    function removeOption(btn) {
+      const list = document.getElementById('options-list');
+      if (list.querySelectorAll('.option-input-row').length <= 2) return;
+      const row = btn.closest('.option-input-row');
+      row.classList.add('removing');
+      setTimeout(() => { row.remove(); updateOptionUI(); }, 200);
+    }
+
+    function updateOptionUI() {
+      const list = document.getElementById('options-list');
+      const rows = list.querySelectorAll('.option-input-row');
+      document.getElementById('option-count-badge').textContent = `${rows.length}/10`;
+      document.getElementById('btn-add-option').disabled = rows.length >= 10;
+      rows.forEach((row) => {
+        row.querySelector('.remove-option-btn').disabled = rows.length <= 2;
+      });
+      document.getElementById('err-options').classList.add('hidden');
+    }
+
+    // ── Validation helpers ─────────────────────────────────────────
+    function showFieldError(inputId, errId, msg) {
+      const input = document.getElementById(inputId);
+      const err   = document.getElementById(errId);
+      input.classList.add('error');
+      err.textContent = msg;
+      err.classList.remove('hidden');
+      input.focus();
+    }
+
+    function clearFieldError(input) {
+      input.classList.remove('error');
+      const errId = 'err-' + input.id.replace('inp-', '');
+      const errEl = document.getElementById(errId);
+      if (errEl) errEl.classList.add('hidden');
+    }
+
+    // ── Create handler ─────────────────────────────────────────────
+    async function handleCreate() {
+      const title       = document.getElementById('inp-title').value.trim();
+      const description = document.getElementById('inp-description').value.trim();
+      const host_name   = document.getElementById('inp-host').value.trim();
+      const options     = [...document.querySelectorAll('.option-input')]
+                            .map((i) => i.value.trim()).filter(Boolean);
+      const timeRadio   = document.querySelector('input[name="time"]:checked');
+      let expires_minutes = null;
+
+      // Resolve time
+      if (timeRadio?.value === 'custom') {
+        const custom = parseInt(document.getElementById('inp-custom-minutes').value);
+        if (!custom || custom < 1 || custom > 1440) {
+          document.getElementById('create-error').textContent = '⚠️ Số phút tùy chỉnh không hợp lệ (1–1440)';
+          document.getElementById('create-error').classList.remove('hidden');
+          return;
+        }
+        expires_minutes = custom;
+      } else if (timeRadio?.value) {
+        expires_minutes = parseInt(timeRadio.value);
+      }
+
+      // Validate
+      document.getElementById('create-error').classList.add('hidden');
+      if (!title) { showFieldError('inp-title', 'err-title', 'Vui lòng nhập tiêu đề câu hỏi'); return; }
+      if (!host_name) { showFieldError('inp-host', 'err-host', 'Vui lòng nhập tên host'); return; }
+      if (options.length < 2) {
+        const errEl = document.getElementById('err-options');
+        errEl.textContent = 'Cần ít nhất 2 lựa chọn có nội dung';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const data = await API.createRoom({ title, description, host_name, options, expires_minutes });
+        createdRoomCode = data.room.room_code;
+        document.getElementById('created-room-code').textContent = createdRoomCode;
+        document.getElementById('link-vote').href    = `/vote.html?code=${createdRoomCode}`;
+        document.getElementById('link-results').href = `/results.html?code=${createdRoomCode}`;
+        document.getElementById('create-form').classList.add('hidden');
+        document.getElementById('success-view').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        const msg = err.message || 'Tạo phòng thất bại. Vui lòng thử lại.';
+        document.getElementById('create-error').textContent = '⚠️ ' + msg;
+        document.getElementById('create-error').classList.remove('hidden');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function copyCode() {
+      navigator.clipboard.writeText(createdRoomCode).then(() => {
+        const btn = document.getElementById('btn-copy-code');
+        btn.textContent = '✅ Đã sao chép!';
+        setTimeout(() => btn.textContent = '📋 Sao chép mã', 2000);
+      });
+    }
+
+    function copyLink() {
+      const link = `${location.origin}/vote.html?code=${createdRoomCode}`;
+      navigator.clipboard.writeText(link).then(() => {
+        const btns = document.querySelectorAll('#success-view .btn-secondary');
+        const btn = btns[1];
+        if (btn) { btn.textContent = '✅ Đã sao chép link!'; setTimeout(() => btn.textContent = '🔗 Sao chép link', 2000); }
+      });
+    }
+
+    function resetForm() {
+      document.getElementById('create-form').classList.remove('hidden');
+      document.getElementById('success-view').classList.add('hidden');
+    }
+
+    function setLoading(on) {
+      const btn = document.getElementById('btn-create');
+      btn.disabled = on;
+      document.getElementById('btn-create-text').classList.toggle('hidden', on);
+      document.getElementById('btn-create-spinner').classList.toggle('hidden', !on);
+    }
+  </script>
+</body>
+</html>

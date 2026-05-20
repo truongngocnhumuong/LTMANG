@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bình chọn — VoteRoom</title>
+  <meta name="description" content="Tham gia bình chọn realtime — mã hóa AES-256, không cần đăng ký" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+</head>
+<body>
+  <div class="page">
+    <nav class="navbar">
+      <a href="/" class="logo"><span class="logo-icon">🗳️</span> VoteRoom</a>
+      <div class="flex items-center gap-2">
+        <div id="room-code-badge" class="badge badge-code">------</div>
+        <div id="timer-display" class="timer-large hidden">⏱ --:--</div>
+      </div>
+    </nav>
+
+    <!-- Loading -->
+    <div id="loading-view" class="loading-overlay">
+      <div class="spinner" style="width:36px;height:36px;border-width:3px;"></div>
+      <p>Đang tải phòng...</p>
+    </div>
+
+    <!-- Error -->
+    <div id="error-view" class="container hidden" style="padding-top:3rem; text-align:center;">
+      <div style="font-size:3rem; margin-bottom:1rem;">😕</div>
+      <h2 id="error-title">Không tìm thấy phòng</h2>
+      <p id="error-msg" class="mt-2"></p>
+      <a href="/" class="btn btn-primary mt-3">← Quay về trang chủ</a>
+    </div>
+
+    <!-- Main vote view -->
+    <main id="main-view" class="container hidden" style="flex:1; padding-top:1.5rem; padding-bottom:3rem;">
+
+      <!-- Room info -->
+      <div class="card card-gradient mb-3">
+        <div class="flex justify-between items-center mb-2" style="flex-wrap:wrap; gap:0.5rem;">
+          <h1 id="room-title" style="font-size:1.3rem; flex:1;"></h1>
+          <div class="stat-row">
+            <div class="stat"><span>👥</span><strong id="participant-count">0</strong> người</div>
+            <div class="stat"><span>🗳️</span><strong id="vote-count">0</strong> votes</div>
+          </div>
+        </div>
+        <p id="room-description" class="text-sm text-muted"></p>
+      </div>
+
+      <!-- Already voted -->
+      <div id="voted-view" class="card text-center hidden">
+        <span class="voted-success-icon">✅</span>
+        <h2 class="mb-2">Bạn đã bình chọn!</h2>
+        <p class="mb-3 text-muted">Vote của bạn đã được ghi nhận. Theo dõi kết quả realtime bên dưới.</p>
+        <a id="link-results-voted" href="#" class="btn btn-primary">📊 Xem kết quả đầy đủ</a>
+      </div>
+
+      <!-- Vote options -->
+      <div id="options-view" class="card mb-3 hidden">
+        <h3 class="mb-3" style="color:var(--clr-text-2); font-size:0.85rem; text-transform:uppercase; letter-spacing:0.05em;">
+          Chọn một lựa chọn để bình chọn
+        </h3>
+        <div id="options-list"></div>
+
+        <hr class="divider" />
+        <div class="encryption-badge mb-3">
+          🔒 Vote được mã hóa AES-256 trước khi gửi qua WebSocket — không ai có thể đọc được
+        </div>
+
+        <div id="vote-error" class="alert alert-error hidden"></div>
+
+        <button id="btn-vote" class="btn btn-primary btn-lg btn-block" disabled>
+          <span id="btn-vote-text">☝️ Chọn một lựa chọn để tiếp tục</span>
+          <div id="btn-vote-spinner" class="spinner hidden"></div>
+        </button>
+      </div>
+
+      <!-- Live results (hiện sau khi đã vote) -->
+      <div id="live-results-view" class="card mb-3 hidden">
+        <div class="flex justify-between items-center mb-3">
+          <h3 style="font-size:0.95rem;">📊 Kết quả realtime</h3>
+          <span class="badge badge-live">🔴 LIVE</span>
+        </div>
+        <div id="live-results-list"></div>
+      </div>
+
+      <!-- Room closed -->
+      <div id="closed-view" class="card text-center hidden">
+        <div style="font-size:3rem; margin-bottom:1rem;">🔒</div>
+        <h2 class="mb-2">Phòng đã đóng</h2>
+        <p class="mb-3 text-muted">Bình chọn đã kết thúc.</p>
+        <a id="link-results-closed" href="#" class="btn btn-primary">📊 Xem kết quả</a>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal Join (thay thế prompt()) -->
+  <div id="join-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div style="font-size:2.5rem; text-align:center; margin-bottom:1rem;">👋</div>
+      <h2 class="modal-title text-center">Tham gia phòng <span id="modal-room-code" style="color:var(--clr-primary-2);"></span></h2>
+      <p class="modal-subtitle text-center">Nhập nickname để bắt đầu bình chọn</p>
+      <div class="form-group">
+        <label for="inp-nickname">Nickname *</label>
+        <input id="inp-nickname" class="input" type="text" placeholder="Tên hiển thị của bạn..."
+          maxlength="30" autocomplete="nickname" />
+      </div>
+      <div id="join-error" class="alert alert-error hidden mb-2"></div>
+      <button id="btn-join" class="btn btn-primary btn-lg btn-block" onclick="submitJoin()">
+        <span id="btn-join-text">🚀 Tham gia ngay</span>
+        <div id="btn-join-spinner" class="spinner hidden"></div>
+      </button>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/crypto.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/socket.js"></script>
+  <script>
+    const params     = new URLSearchParams(location.search);
+    const roomCode   = params.get('code')?.toUpperCase();
+    const sessionRaw = sessionStorage.getItem('session');
+    let session      = sessionRaw ? JSON.parse(sessionRaw) : null;
+    let selectedOptionId = null;
+    let timerInterval    = null;
+    let pendingJoinResolve = null;
+
+    if (!roomCode) location.href = '/';
+
+    // ── Modal Join helpers ──────────────────────────────────────────
+    function showJoinModal() {
+      return new Promise((resolve) => {
+        pendingJoinResolve = resolve;
+        document.getElementById('modal-room-code').textContent = roomCode;
+        document.getElementById('join-modal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('inp-nickname').focus(), 100);
+      });
+    }
+
+    document.getElementById('inp-nickname').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submitJoin();
+    });
+
+    async function submitJoin() {
+      const nickname = document.getElementById('inp-nickname').value.trim();
+      if (!nickname) {
+        document.getElementById('join-error').textContent = '⚠️ Vui lòng nhập nickname';
+        document.getElementById('join-error').classList.remove('hidden');
+        return;
+      }
+      setJoinLoading(true);
+      try {
+        const data = await API.joinRoom(roomCode, { nickname });
+        session = {
+          token: data.session.token, id: data.session.id,
+          nickname: data.session.nickname, has_voted: data.session.has_voted,
+          room_code: data.room.room_code, room_id: data.room.id,
+        };
+        sessionStorage.setItem('session', JSON.stringify(session));
+        sessionStorage.setItem('room', JSON.stringify(data.room));
+        document.getElementById('join-modal').classList.add('hidden');
+        if (pendingJoinResolve) { pendingJoinResolve(true); pendingJoinResolve = null; }
+      } catch (e) {
+        document.getElementById('join-error').textContent = '⚠️ ' + (e.message || 'Không thể tham gia phòng');
+        document.getElementById('join-error').classList.remove('hidden');
+      } finally {
+        setJoinLoading(false);
+      }
+    }
+
+    function setJoinLoading(on) {
+      document.getElementById('btn-join').disabled = on;
+      document.getElementById('btn-join-text').classList.toggle('hidden', on);
+      document.getElementById('btn-join-spinner').classList.toggle('hidden', !on);
+    }
+
+    // ── Init ───────────────────────────────────────────────────────
+    async function init() {
+      // Nếu chưa có session → hiện modal
+      if (!session || session.room_code !== roomCode) {
+        const ok = await showJoinModal();
+        if (!ok) { location.href = '/'; return; }
+      }
+
+      // Load room
+      let roomData;
+      try {
+        const { room } = await API.getRoom(roomCode);
+        roomData = room;
+      } catch (e) {
+        showError('Phòng không tồn tại', `Mã phòng "${roomCode}" không hợp lệ`);
+        return;
+      }
+
+      document.getElementById('loading-view').classList.add('hidden');
+      document.getElementById('main-view').classList.remove('hidden');
+
+      // Populate UI
+      document.getElementById('room-code-badge').textContent = roomCode;
+      document.getElementById('room-title').textContent = roomData.title;
+      document.getElementById('room-description').textContent = roomData.description || '';
+      document.getElementById('link-results-voted').href = `/results.html?code=${roomCode}`;
+      document.getElementById('link-results-closed').href = `/results.html?code=${roomCode}`;
+      document.title = `${roomData.title} — VoteRoom`;
+
+      if (roomData.expires_at) startTimer(roomData.expires_at);
+
+      if (roomData.status === 'closed') {
+        document.getElementById('closed-view').classList.remove('hidden');
+        return;
+      }
+
+      if (session.has_voted) {
+        document.getElementById('voted-view').classList.remove('hidden');
+        document.getElementById('live-results-view').classList.remove('hidden');
+      } else {
+        renderOptions(roomData.options);
+        document.getElementById('options-view').classList.remove('hidden');
+      }
+
+      updateStats(roomData);
+
+      // Connect WebSocket
+      SocketManager.connect(session.token);
+      SocketManager.joinRoom(roomCode, session.token, {
+        onJoined: (data) => {
+          document.getElementById('participant-count').textContent = data.participant_count;
+          updateVoteCount(data.current_results);
+          updateLiveBar(data.current_results);
+        },
+        onResultUpdate: (data) => {
+          updateVoteCount(data.results);
+          updateLiveBar(data.results);
+          if (session.has_voted) renderLiveResults(data.results);
+        },
+        onRoomClosed: () => {
+          document.getElementById('options-view').classList.add('hidden');
+          document.getElementById('voted-view').classList.add('hidden');
+          document.getElementById('live-results-view').classList.add('hidden');
+          document.getElementById('closed-view').classList.remove('hidden');
+          Toast.info('Phòng đã được đóng bởi host');
+        },
+        onParticipantJoined: (data) => {
+          document.getElementById('participant-count').textContent = data.participant_count;
+        },
+        onParticipantLeft: (data) => {
+          document.getElementById('participant-count').textContent = data.participant_count;
+        },
+      });
+    }
+
+    // ── Render options ─────────────────────────────────────────────
+    function renderOptions(options) {
+      const list = document.getElementById('options-list');
+      list.innerHTML = '';
+      options.forEach((opt) => {
+        const el = document.createElement('div');
+        el.className = 'option-item-vote';
+        el.dataset.id = opt.id;
+        el.innerHTML = `
+          <div class="option-vote-top">
+            <div class="option-vote-radio"></div>
+            <span class="option-vote-label">${escHtml(opt.label)}</span>
+          </div>`;
+        el.addEventListener('click', () => selectOption(opt.id, opt.label));
+        list.appendChild(el);
+      });
+    }
+
+    function selectOption(id, label) {
+      selectedOptionId = id;
+      document.querySelectorAll('.option-item-vote').forEach((el) => {
+        el.classList.toggle('selected', el.dataset.id === String(id));
+      });
+      const btn = document.getElementById('btn-vote');
+      btn.disabled = false;
+      document.getElementById('btn-vote-text').textContent = `✅ Bình chọn: "${escHtml(label)}"`;
+    }
+
+    // ── Submit vote ────────────────────────────────────────────────
+    document.getElementById('btn-vote').addEventListener('click', async () => {
+      if (!selectedOptionId) return;
+      document.getElementById('vote-error').classList.add('hidden');
+      setVoteLoading(true);
+      try {
+        // Phase 3B: Encrypt payload trước khi gửi
+        const payload = VoteCrypto.createVotePayload(selectedOptionId, roomCode, session.token);
+        SocketManager.sendVote(payload, {
+          onSuccess: () => {
+            session.has_voted = true;
+            sessionStorage.setItem('session', JSON.stringify(session));
+            document.getElementById('options-view').classList.add('hidden');
+            document.getElementById('voted-view').classList.remove('hidden');
+            document.getElementById('live-results-view').classList.remove('hidden');
+            setVoteLoading(false);
+            Toast.success('Bình chọn thành công! 🎉');
+            launchConfetti();
+          },
+          onError: (err) => {
+            const msg = err.message || 'Bình chọn thất bại';
+            document.getElementById('vote-error').textContent = '⚠️ ' + msg;
+            document.getElementById('vote-error').classList.remove('hidden');
+            Toast.error(msg);
+            setVoteLoading(false);
+          },
+        }, session.token);
+      } catch (e) {
+        document.getElementById('vote-error').textContent = '⚠️ ' + e.message;
+        document.getElementById('vote-error').classList.remove('hidden');
+        setVoteLoading(false);
+      }
+    });
+
+    // ── Live bar (khi chưa vote) ────────────────────────────────────
+    function updateLiveBar(results) {
+      if (!results?.options) return;
+      const total = results.total_votes || 0;
+      results.options.forEach((opt) => {
+        const el = document.querySelector(`.option-item-vote[data-id="${opt.id}"]`);
+        if (!el) return;
+        const pct = total > 0 ? Math.round((opt.vote_count / total) * 100) : 0;
+        let bar = el.querySelector('.live-bar-wrap');
+        if (!bar) {
+          bar = document.createElement('div');
+          bar.className = 'live-bar-wrap';
+          bar.innerHTML = `<div class="live-bar-track"><div class="live-bar-fill"></div></div>
+                           <span class="live-bar-label"></span>`;
+          el.appendChild(bar);
+        }
+        const fill  = bar.querySelector('.live-bar-fill');
+        const label = bar.querySelector('.live-bar-label');
+        fill.style.width  = `${pct}%`;
+        label.textContent = `${opt.vote_count} vote${opt.vote_count !== 1 ? 's' : ''} (${pct}%)`;
+      });
+    }
+
+    // ── Live results (sau khi đã vote) ─────────────────────────────
+    function renderLiveResults(results) {
+      if (!results?.options) return;
+      const list  = document.getElementById('live-results-list');
+      const total = results.total_votes || 0;
+      const sorted = [...results.options].sort((a, b) => b.vote_count - a.vote_count);
+      list.innerHTML = results.options.map((opt) => {
+        const pct      = total > 0 ? Math.round((opt.vote_count / total) * 100) : 0;
+        const isLeading = opt.vote_count === sorted[0]?.vote_count && opt.vote_count > 0;
+        return `
+          <div class="result-item" style="--stagger-delay:0ms">
+            <div class="result-header">
+              <span class="result-label">${escHtml(opt.label)} ${isLeading ? '👑' : ''}</span>
+              <div class="result-stats">
+                <span class="result-count">${opt.vote_count} votes</span>
+                <span class="result-pct">${pct}%</span>
+              </div>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" data-pct="${pct}" style="width:0%;"></div>
+            </div>
+          </div>`;
+      }).join('');
+      requestAnimationFrame(() => {
+        list.querySelectorAll('.progress-fill').forEach((bar) => {
+          bar.style.width = bar.dataset.pct + '%';
+        });
+      });
+    }
+
+    // ── Stats ──────────────────────────────────────────────────────
+    function updateStats(room) {
+      document.getElementById('participant-count').textContent = room.participant_count || 0;
+      const total = (room.options || []).reduce((s, o) => s + (o.vote_count || 0), 0);
+      document.getElementById('vote-count').textContent = total;
+    }
+
+    function updateVoteCount(results) {
+      if (results?.total_votes !== undefined)
+        document.getElementById('vote-count').textContent = results.total_votes;
+    }
+
+    // ── Timer ──────────────────────────────────────────────────────
+    function startTimer(expiresAt) {
+      const timerEl = document.getElementById('timer-display');
+      timerEl.classList.remove('hidden');
+      timerInterval = setInterval(() => {
+        const diff = new Date(expiresAt) - Date.now();
+        if (diff <= 0) { clearInterval(timerInterval); timerEl.textContent = '⏱ Hết giờ'; timerEl.classList.add('urgent'); return; }
+        const m = Math.floor(diff / 60000), s = Math.floor((diff % 60000) / 1000);
+        timerEl.textContent = `⏱ ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        timerEl.classList.toggle('urgent', diff < 60000);
+      }, 1000);
+    }
+
+    // ── Confetti ───────────────────────────────────────────────────
+    function launchConfetti() {
+      const wrap = document.createElement('div');
+      wrap.className = 'confetti-wrap';
+      document.body.appendChild(wrap);
+      const colors = ['#6366f1','#06b6d4','#10b981','#f59e0b','#ec4899','#fff'];
+      for (let i = 0; i < 60; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.cssText = `
+          left:${Math.random()*100}%;
+          background:${colors[Math.floor(Math.random()*colors.length)]};
+          animation-duration:${1.5 + Math.random()*2}s;
+          animation-delay:${Math.random()*0.8}s;
+          transform:scale(${0.5 + Math.random()});
+          border-radius:${Math.random() > 0.5 ? '50%' : '2px'};`;
+        wrap.appendChild(piece);
+      }
+      setTimeout(() => wrap.remove(), 3500);
+    }
+
+    // ── Helpers ────────────────────────────────────────────────────
+    function showError(title, msg) {
+      document.getElementById('loading-view').classList.add('hidden');
+      document.getElementById('error-view').classList.remove('hidden');
+      document.getElementById('error-title').textContent = title;
+      document.getElementById('error-msg').textContent = msg;
+    }
+
+    function setVoteLoading(on) {
+      document.getElementById('btn-vote').disabled = on;
+      document.getElementById('btn-vote-text').classList.toggle('hidden', on);
+      document.getElementById('btn-vote-spinner').classList.toggle('hidden', !on);
+    }
+
+    function escHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    init();
+  </script>
+</body>
+</html>

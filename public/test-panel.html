@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🧪 Test Panel — VoteRoom Phase 4</title>
+  <link rel="stylesheet" href="/css/style.css"/>
+  <style>
+    .panel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.25rem;margin-top:1.5rem;}
+    .test-card{background:var(--clr-surface);border:1px solid var(--clr-border);border-radius:1rem;padding:1.25rem;}
+    .test-card h3{font-size:.95rem;margin-bottom:.75rem;display:flex;align-items:center;gap:.5rem;}
+    .test-log{background:#0d1117;border-radius:.5rem;padding:.75rem;font-family:monospace;font-size:.78rem;height:130px;overflow-y:auto;color:#58a6ff;margin-top:.75rem;border:1px solid #30363d;}
+    .log-line{padding:1px 0;border-bottom:1px solid #21262d;}
+    .log-ok{color:#3fb950;} .log-err{color:#f85149;} .log-warn{color:#d29922;} .log-info{color:#58a6ff;}
+    .stat-chip{display:inline-flex;align-items:center;gap:.4rem;background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.3);border-radius:2rem;padding:.2rem .7rem;font-size:.8rem;font-weight:600;}
+    .guide-step{display:flex;gap:.75rem;align-items:flex-start;padding:.5rem 0;border-bottom:1px solid var(--clr-border);}
+    .guide-step:last-child{border:none;}
+    .step-num{min-width:1.6rem;height:1.6rem;background:linear-gradient(135deg,var(--clr-primary),var(--clr-accent));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;}
+    .step-text{font-size:.85rem;line-height:1.5;color:var(--clr-text-muted);}
+    .step-text strong{color:var(--clr-text);}
+    code{background:#161b22;padding:.1rem .4rem;border-radius:.3rem;font-size:.8rem;color:#79c0ff;}
+    .progress-bar-wrap{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin-top:.5rem;}
+    .progress-bar-inner{height:100%;background:linear-gradient(90deg,var(--clr-primary),var(--clr-accent));border-radius:3px;transition:width .3s;}
+    #ws-indicator{width:10px;height:10px;border-radius:50%;background:#f85149;display:inline-block;transition:background .3s;}
+    #ws-indicator.connected{background:#3fb950;box-shadow:0 0 6px #3fb950;}
+  </style>
+</head>
+<body>
+<div class="page">
+  <nav class="navbar">
+    <a href="/" class="logo"><span class="logo-icon">🗳️</span> VoteRoom</a>
+    <span class="badge badge-code">🧪 TEST PANEL</span>
+  </nav>
+
+  <div class="container" style="padding-top:1.5rem;padding-bottom:3rem;">
+    <div class="card card-gradient mb-3">
+      <h1 style="font-size:1.2rem;margin-bottom:.5rem;">🧪 Phase 4 — Test Panel</h1>
+      <p class="text-muted text-sm">Kiểm thử end-to-end: multi-tab sync, mã hóa, mất kết nối, debounce broadcast</p>
+      <div class="flex gap-2 mt-2" style="flex-wrap:wrap;">
+        <span class="stat-chip"><span id="ws-indicator"></span> <span id="ws-status-text">Chưa kết nối</span></span>
+        <span class="stat-chip">📡 Phòng: <strong id="chip-room">—</strong></span>
+        <span class="stat-chip">📨 Queue: <span id="chip-queue">0</span></span>
+        <span class="stat-chip">🔄 Broadcasts: <span id="chip-broadcasts">0</span></span>
+      </div>
+    </div>
+
+    <!-- Room setup -->
+    <div class="test-card mb-3">
+      <h3>⚙️ Thiết lập phòng test</h3>
+      <div class="flex gap-2" style="flex-wrap:wrap;align-items:flex-end;">
+        <div style="flex:1;min-width:160px;">
+          <label class="label" for="input-room-code">Mã phòng</label>
+          <input id="input-room-code" class="input" placeholder="Nhập mã phòng..." style="text-transform:uppercase;" oninput="this.value=this.value.toUpperCase()"/>
+        </div>
+        <div style="flex:1;min-width:160px;">
+          <label class="label" for="input-session-token">Session Token</label>
+          <input id="input-session-token" class="input" placeholder="Lấy từ sessionStorage..."/>
+        </div>
+        <button class="btn btn-primary" onclick="connectPanel()">🔌 Kết nối</button>
+        <button class="btn btn-secondary" onclick="autoFillFromStorage()">📋 Tự động điền</button>
+      </div>
+      <div id="connect-log" class="test-log"></div>
+    </div>
+
+    <div class="panel-grid">
+
+      <!-- Test 1: Multi-tab -->
+      <div class="test-card">
+        <h3>🪟 Test 1: Multi-tab Sync</h3>
+        <div class="guide-step">
+          <div class="step-num">1</div>
+          <div class="step-text">Nhấn nút bên dưới để mở <strong>5 tab results</strong> cùng lúc</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">2</div>
+          <div class="step-text">Vote từ 1 tab → xác nhận <strong>tất cả tab còn lại cập nhật đồng thời</strong></div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">3</div>
+          <div class="step-text">Mở DevTools Console → tìm log <code>[Render] Early-exit</code> nếu data không đổi</div>
+        </div>
+        <button id="btn-open-tabs" class="btn btn-primary btn-sm mt-2" onclick="openMultipleTabs()" disabled>🪟 Mở 5 tab Results</button>
+        <div id="multitab-log" class="test-log"></div>
+      </div>
+
+      <!-- Test 2: Mã hóa WS frame -->
+      <div class="test-card">
+        <h3>🔐 Test 2: Kiểm tra WS Frame Mã hóa</h3>
+        <div class="guide-step">
+          <div class="step-num">1</div>
+          <div class="step-text">Mở DevTools → tab <strong>Network</strong> → lọc <code>WS</code></div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">2</div>
+          <div class="step-text">Click vào connection Socket.IO → tab <strong>Messages</strong></div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">3</div>
+          <div class="step-text">Vote → tìm frame <code>result_update</code> → payload phải có <strong><code>encrypted_data</code></strong>, không đọc được</div>
+        </div>
+        <button class="btn btn-secondary btn-sm mt-2" onclick="sendTestVote()">🗳️ Gửi Test Vote</button>
+        <div id="crypto-log" class="test-log"></div>
+      </div>
+
+      <!-- Test 3: Slow network -->
+      <div class="test-card">
+        <h3>🐢 Test 3: Mạng chậm (DevTools Throttle)</h3>
+        <div class="guide-step">
+          <div class="step-num">1</div>
+          <div class="step-text">DevTools → <strong>Network</strong> → Throttle chọn <code>Slow 3G</code></div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">2</div>
+          <div class="step-text">Vote nhiều lần — UI phải <strong>vẫn mượt</strong>, không bị lag/freeze</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">3</div>
+          <div class="step-text">Kiểm tra <strong>debounce</strong>: nhiều vote → chỉ 1 lần broadcast sau 100ms</div>
+        </div>
+        <button class="btn btn-secondary btn-sm mt-2" onclick="stressTestDebounce()">💥 Stress Test Debounce (×10)</button>
+        <div id="debounce-log" class="test-log"></div>
+        <div class="progress-bar-wrap"><div class="progress-bar-inner" id="debounce-progress" style="width:0%"></div></div>
+      </div>
+
+      <!-- Test 4: Mất kết nối / Reconnect -->
+      <div class="test-card">
+        <h3>📡 Test 4: Mất kết nối & Auto Reconnect</h3>
+        <div class="guide-step">
+          <div class="step-num">1</div>
+          <div class="step-text">Nhấn <strong>Simulate Offline</strong> — banner "Mất kết nối" phải xuất hiện</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">2</div>
+          <div class="step-text">Vote trong lúc offline → phiếu vào <strong>queue</strong>, không mất</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">3</div>
+          <div class="step-text">Nhấn <strong>Simulate Online</strong> → queue flush tự động</div>
+        </div>
+        <div class="flex gap-2 mt-2">
+          <button class="btn btn-danger btn-sm" onclick="simulateOffline()">📴 Offline</button>
+          <button class="btn btn-primary btn-sm" onclick="simulateOnline()">📶 Online</button>
+          <button class="btn btn-secondary btn-sm" onclick="checkQueue()">📋 Xem Queue</button>
+        </div>
+        <div id="reconnect-log" class="test-log"></div>
+      </div>
+
+      <!-- Test 5: Performance -->
+      <div class="test-card">
+        <h3>⚡ Test 5: Render Performance</h3>
+        <div class="guide-step">
+          <div class="step-num">1</div>
+          <div class="step-text">DevTools → <strong>Performance</strong> → Record</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">2</div>
+          <div class="step-text">Nhấn <strong>Simulate 20 Updates</strong> → Stop Record</div>
+        </div>
+        <div class="guide-step">
+          <div class="step-num">3</div>
+          <div class="step-text">Kiểm tra: chỉ <strong>1 layout/paint</strong> per frame nhờ rAF batching</div>
+        </div>
+        <button class="btn btn-secondary btn-sm mt-2" onclick="simulateRapidUpdates()">🔄 Simulate 20 Rapid Updates</button>
+        <div id="perf-log" class="test-log"></div>
+      </div>
+
+      <!-- Checklist -->
+      <div class="test-card">
+        <h3>✅ Checklist Giai đoạn 4</h3>
+        <div style="font-size:.85rem;">
+          <label class="guide-step" style="cursor:pointer;">
+            <input type="checkbox" id="chk1" style="margin-top:2px;"/> 
+            <span class="step-text">5 tab mở cùng lúc — kết quả đồng bộ realtime</span>
+          </label>
+          <label class="guide-step" style="cursor:pointer;">
+            <input type="checkbox" id="chk2" style="margin-top:2px;"/>
+            <span class="step-text">WS frame có <code>encrypted_data</code>, không đọc được</span>
+          </label>
+          <label class="guide-step" style="cursor:pointer;">
+            <input type="checkbox" id="chk3" style="margin-top:2px;"/>
+            <span class="step-text">Slow 3G — UI vẫn mượt, debounce 100ms hoạt động</span>
+          </label>
+          <label class="guide-step" style="cursor:pointer;">
+            <input type="checkbox" id="chk4" style="margin-top:2px;"/>
+            <span class="step-text">Offline → vote vào queue → Online → tự flush</span>
+          </label>
+          <label class="guide-step" style="cursor:pointer;">
+            <input type="checkbox" id="chk5" style="margin-top:2px;"/>
+            <span class="step-text">Early-exit render khi data không thay đổi</span>
+          </label>
+          <label class="guide-step" style="cursor:pointer;">
+            <input type="checkbox" id="chk6" style="margin-top:2px;"/>
+            <span class="step-text">Auto reconnect khi mạng trở lại (online event)</span>
+          </label>
+        </div>
+        <div id="checklist-progress" class="mt-2 text-sm text-muted">0/6 hoàn thành</div>
+        <div class="progress-bar-wrap"><div class="progress-bar-inner" id="checklist-bar" style="width:0%"></div></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/crypto.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/socket.js"></script>
+<script>
+  let panelRoomCode    = '';
+  let panelToken       = '';
+  let broadcastCount   = 0;
+  let isConnected      = false;
+
+  // ── Logging helpers ───────────────────────────────────────────────────────
+  function log(containerId, msg, type='info') {
+    const c = document.getElementById(containerId);
+    if (!c) return;
+    const line = document.createElement('div');
+    line.className = `log-line log-${type}`;
+    line.textContent = `[${new Date().toLocaleTimeString('vi')}] ${msg}`;
+    c.appendChild(line);
+    c.scrollTop = c.scrollHeight;
+  }
+
+  // ── WS status indicator ───────────────────────────────────────────────────
+  function setWsStatus(connected, text) {
+    const ind = document.getElementById('ws-indicator');
+    const txt = document.getElementById('ws-status-text');
+    ind.className = connected ? 'connected' : '';
+    txt.textContent = text;
+    isConnected = connected;
+  }
+
+  // ── Auto-fill từ sessionStorage ───────────────────────────────────────────
+  function autoFillFromStorage() {
+    const raw = sessionStorage.getItem('session');
+    if (!raw) { Toast.warning('Không có session trong sessionStorage — hãy join 1 phòng trước'); return; }
+    const s = JSON.parse(raw);
+    document.getElementById('input-room-code').value    = s.room_code || '';
+    document.getElementById('input-session-token').value = s.token || '';
+    log('connect-log', `Đã điền: phòng=${s.room_code}, nickname=${s.nickname}`, 'ok');
+  }
+
+  // ── Kết nối panel ─────────────────────────────────────────────────────────
+  function connectPanel() {
+    panelRoomCode = document.getElementById('input-room-code').value.trim().toUpperCase();
+    panelToken    = document.getElementById('input-session-token').value.trim();
+    if (!panelRoomCode || !panelToken) {
+      Toast.error('Nhập đủ mã phòng và session token');
+      return;
+    }
+
+    document.getElementById('chip-room').textContent = panelRoomCode;
+    log('connect-log', `Đang kết nối phòng ${panelRoomCode}...`, 'info');
+
+    SocketManager.connect(panelToken);
+
+    SocketManager.joinRoom(panelRoomCode, panelToken, {
+      onJoined: (data) => {
+        setWsStatus(true, 'Đã kết nối');
+        log('connect-log', `✅ Joined: ${data.participant_count} người trong phòng`, 'ok');
+        document.getElementById('btn-open-tabs').disabled = false;
+      },
+      onResultUpdate: (data) => {
+        broadcastCount++;
+        document.getElementById('chip-broadcasts').textContent = broadcastCount;
+        const hasEncrypted = data && data.encrypted_data ? '🔐 ENCRYPTED' : '⚠️ PLAIN';
+        log('crypto-log', `result_update nhận được ${hasEncrypted}`, data.encrypted_data ? 'ok' : 'warn');
+        log('connect-log', `📊 Broadcast #${broadcastCount} nhận`, 'info');
+      },
+      onError: (err) => {
+        setWsStatus(false, 'Lỗi kết nối');
+        log('connect-log', `❌ Lỗi: ${err.message || JSON.stringify(err)}`, 'err');
+      },
+    });
+
+    const socket = SocketManager.get();
+    if (socket) {
+      socket.on('connect',    () => setWsStatus(true,  'Đã kết nối'));
+      socket.on('disconnect', () => setWsStatus(false, 'Mất kết nối'));
+      socket.on('reconnect',  () => { setWsStatus(true, 'Kết nối lại OK'); log('reconnect-log', '✅ Reconnect thành công', 'ok'); });
+    }
+  }
+
+  // ── Test 1: Mở 5 tab ─────────────────────────────────────────────────────
+  function openMultipleTabs() {
+    if (!panelRoomCode) { Toast.error('Kết nối phòng trước'); return; }
+    log('multitab-log', 'Đang mở 5 tab results...', 'info');
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => {
+        window.open(`/results.html?code=${panelRoomCode}`, `_tab${i}`);
+        log('multitab-log', `Tab ${i+1} mở: /results.html?code=${panelRoomCode}`, 'ok');
+      }, i * 300);
+    }
+    log('multitab-log', 'Vote từ tab này → xác nhận 5 tab còn lại cập nhật đồng bộ', 'warn');
+  }
+
+  // ── Test 2: Gửi test vote ─────────────────────────────────────────────────
+  async function sendTestVote() {
+    if (!panelRoomCode || !panelToken) { Toast.error('Kết nối phòng trước'); return; }
+    log('crypto-log', 'Đang lấy danh sách options...', 'info');
+    try {
+      const results = await API.getResults(panelRoomCode);
+      const opts    = results.options;
+      if (!opts?.length) { log('crypto-log', '⚠️ Phòng chưa có options', 'warn'); return; }
+      const opt     = opts[Math.floor(Math.random() * opts.length)];
+      const payload = VoteCrypto.createVotePayload(opt.id, panelRoomCode, panelToken);
+      log('crypto-log', `📦 Payload gửi: encrypted_data=${payload.encrypted_data.slice(0,30)}...`, 'info');
+      log('crypto-log', '→ Mở DevTools Network > WS > Messages để thấy frame', 'warn');
+      SocketManager.sendVote(payload,
+        { onSuccess: (d) => log('crypto-log', `✅ Vote OK: ${d.message}`, 'ok'),
+          onError:   (e) => log('crypto-log', `❌ Lỗi: ${e.message}`, 'err') },
+        panelToken
+      );
+    } catch(e) { log('crypto-log', `❌ ${e.message}`, 'err'); }
+  }
+
+  // ── Test 3: Debounce stress test ──────────────────────────────────────────
+  async function stressTestDebounce() {
+    if (!panelRoomCode || !panelToken) { Toast.error('Kết nối phòng trước'); return; }
+    const prev = broadcastCount;
+    log('debounce-log', 'Gửi 10 vote liên tiếp trong ~100ms...', 'info');
+    const bar = document.getElementById('debounce-progress');
+
+    try {
+      const results = await API.getResults(panelRoomCode);
+      const opts    = results.options;
+      if (!opts?.length) { log('debounce-log', '⚠️ Phòng chưa có options', 'warn'); return; }
+
+      for (let i = 0; i < 10; i++) {
+        const opt     = opts[i % opts.length];
+        const payload = VoteCrypto.createVotePayload(opt.id, panelRoomCode, panelToken);
+        SocketManager.sendVote(payload, {}, panelToken);
+        bar.style.width = `${(i+1)*10}%`;
+        log('debounce-log', `Vote ${i+1}/10 gửi`, 'info');
+        await new Promise(r => setTimeout(r, 15));
+      }
+
+      setTimeout(() => {
+        const received = broadcastCount - prev;
+        const msg = received <= 2
+          ? `✅ Debounce OK: 10 vote → chỉ ${received} broadcast`
+          : `⚠️ ${received} broadcasts (kỳ vọng ≤ 2)`;
+        log('debounce-log', msg, received <= 2 ? 'ok' : 'warn');
+        bar.style.width = '100%';
+      }, 600);
+    } catch(e) { log('debounce-log', `❌ ${e.message}`, 'err'); }
+  }
+
+  // ── Test 4: Simulate offline/online ──────────────────────────────────────
+  function simulateOffline() {
+    log('reconnect-log', '📴 Giả lập mất mạng (dispatch offline event)...', 'warn');
+    window.dispatchEvent(new Event('offline'));
+    setWsStatus(false, 'Offline (simulated)');
+    Toast.warning('Đã giả lập mất mạng');
+  }
+
+  function simulateOnline() {
+    log('reconnect-log', '📶 Giả lập có mạng trở lại...', 'info');
+    window.dispatchEvent(new Event('online'));
+    document.getElementById('chip-queue').textContent = '0';
+    Toast.info('Đã giả lập mạng trở lại — queue sẽ flush tự động');
+  }
+
+  function checkQueue() {
+    const q = SocketManager.getPendingQueueLength();
+    document.getElementById('chip-queue').textContent = q;
+    log('reconnect-log', `📋 Pending queue: ${q} vote(s)`, q > 0 ? 'warn' : 'ok');
+  }
+
+  // ── Test 5: Rapid render updates ─────────────────────────────────────────
+  function simulateRapidUpdates() {
+    log('perf-log', 'Bắt đầu simulate 20 updates nhanh...', 'info');
+    let count = 0;
+    let renderCount = 0;
+    const fakeResults = {
+      total_votes: 50,
+      options: [
+        { id: 'opt-a', label: 'Option A', vote_count: 25 },
+        { id: 'opt-b', label: 'Option B', vote_count: 15 },
+        { id: 'opt-c', label: 'Option C', vote_count: 10 },
+      ]
+    };
+
+    const interval = setInterval(() => {
+      if (count >= 20) {
+        clearInterval(interval);
+        log('perf-log', `✅ Xong: 20 updates → kiểm tra Performance tab`, 'ok');
+        log('perf-log', `Kỳ vọng: ≤ 20 rAF frames nhờ batch + early-exit`, 'info');
+        return;
+      }
+      // Thay đổi nhỏ mỗi 2 update để test early-exit
+      if (count % 2 === 0) {
+        fakeResults.options[0].vote_count++;
+        fakeResults.total_votes++;
+      }
+      // Dispatch custom event để simulate result_update (không cần WS)
+      window.dispatchEvent(new CustomEvent('test_result_update', { detail: fakeResults }));
+      count++;
+      log('perf-log', `Update ${count}/20 ${count%2===0 ? '(data changed)' : '(same data→early-exit)'}`, 'info');
+    }, 50);
+  }
+
+  // ── Checklist tracking ────────────────────────────────────────────────────
+  document.querySelectorAll('[id^="chk"]').forEach(chk => {
+    chk.addEventListener('change', () => {
+      const total   = document.querySelectorAll('[id^="chk"]').length;
+      const checked = document.querySelectorAll('[id^="chk"]:checked').length;
+      document.getElementById('checklist-progress').textContent = `${checked}/${total} hoàn thành`;
+      document.getElementById('checklist-bar').style.width = `${(checked/total)*100}%`;
+      if (checked === total) Toast.success('🎉 Hoàn thành tất cả test cases!');
+    });
+  });
+
+  // ── Queue chip updater ────────────────────────────────────────────────────
+  setInterval(() => {
+    if (typeof SocketManager !== 'undefined') {
+      document.getElementById('chip-queue').textContent = SocketManager.getPendingQueueLength();
+    }
+  }, 1000);
+</script>
+</body>
+</html>
