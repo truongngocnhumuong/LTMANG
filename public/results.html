@@ -37,9 +37,9 @@
             </div>
           </div>
           <div class="flex gap-2" style="flex-wrap:wrap;">
-            <button id="btn-export" class="btn btn-secondary btn-sm" onclick="exportCSV()">📋 Xuất CSV</button>
-            <button id="btn-share"  class="btn btn-secondary btn-sm" onclick="shareRoom()">🔗 Chia sẻ</button>
-            <button id="btn-close-room" class="btn btn-danger btn-sm hidden" onclick="closeRoom()">🔒 Đóng phòng</button>
+            <button id="btn-export"     class="btn btn-secondary btn-sm" type="button">📋 Xuất CSV</button>
+            <button id="btn-share"      class="btn btn-secondary btn-sm" type="button">🔗 Chia sẻ</button>
+            <button id="btn-close-room" class="btn btn-danger btn-sm hidden" type="button">🔒 Đóng phòng</button>
           </div>
         </div>
       </div>
@@ -62,8 +62,8 @@
 
         <!-- Tab bar -->
         <div class="tab-bar">
-          <button class="tab-btn active" id="tab-chart-btn" onclick="switchTab('chart')">📊 Biểu đồ</button>
-          <button class="tab-btn" id="tab-table-btn" onclick="switchTab('table')">📋 Bảng</button>
+          <button class="tab-btn active" id="tab-chart-btn" type="button">📊 Biểu đồ</button>
+          <button class="tab-btn" id="tab-table-btn" type="button">📋 Bảng</button>
         </div>
 
         <!-- Chart tab -->
@@ -440,6 +440,13 @@
     function escHtml(str) {
       return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     }
+
+    // ── Event listeners cho action buttons ─────────────────────────────
+    document.getElementById('btn-export').addEventListener('click', exportCSV);
+    document.getElementById('btn-share').addEventListener('click', shareRoom);
+    document.getElementById('btn-close-room').addEventListener('click', closeRoom);
+    document.getElementById('tab-chart-btn').addEventListener('click', () => switchTab('chart'));
+    document.getElementById('tab-table-btn').addEventListener('click', () => switchTab('table'));
 
     init();
   </script>

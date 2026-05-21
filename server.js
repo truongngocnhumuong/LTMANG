@@ -1,5 +1,7 @@
 'use strict';
 
+const { exec } = require('child_process');
+
 require('dotenv').config();
 
 const http = require('http');
@@ -93,12 +95,26 @@ async function bootstrap() {
 
   // ── 8. Bắt đầu lắng nghe ─────────────────────────────────────────────────
   httpServer.listen(config.port, () => {
+    const url = `http://localhost:${config.port}`;
     console.log('\n╔══════════════════════════════════════════════════╗');
     console.log(`║  🗳️  Voting System đang chạy                    ║`);
-    console.log(`║  📡 HTTP  : http://localhost:${config.port}              ║`);
+    console.log(`║  📡 HTTP  : ${url.padEnd(36)} ║`);
     console.log(`║  🔌 WS    : ws://localhost:${config.port}                ║`);
     console.log(`║  🌿 Môi trường : ${config.nodeEnv.padEnd(30)} ║`);
     console.log('╚══════════════════════════════════════════════════╝\n');
+
+    // Tự động mở trình duyệt khi chạy ở development
+    if (config.nodeEnv !== 'production') {
+      const openCmd = process.platform === 'win32'
+        ? `start ${url}`
+        : process.platform === 'darwin'
+          ? `open ${url}`
+          : `xdg-open ${url}`;
+      exec(openCmd, (err) => {
+        if (err) console.log(`[Server] 💡 Mở trình duyệt thủ công tại: ${url}`);
+        else console.log(`[Server] 🌐 Đã mở trình duyệt → ${url}`);
+      });
+    }
   });
 
   // ── 9. Graceful shutdown ──────────────────────────────────────────────────

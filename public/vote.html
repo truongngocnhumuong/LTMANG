@@ -106,7 +106,7 @@
           maxlength="30" autocomplete="nickname" />
       </div>
       <div id="join-error" class="alert alert-error hidden mb-2"></div>
-      <button id="btn-join" class="btn btn-primary btn-lg btn-block" onclick="submitJoin()">
+      <button id="btn-join" class="btn btn-primary btn-lg btn-block" type="button">
         <span id="btn-join-text">🚀 Tham gia ngay</span>
         <div id="btn-join-spinner" class="spinner hidden"></div>
       </button>
@@ -138,6 +138,8 @@
       });
     }
 
+    // ── Gắn event listeners cho join modal ────────────────────────
+    document.getElementById('btn-join').addEventListener('click', submitJoin);
     document.getElementById('inp-nickname').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') submitJoin();
     });

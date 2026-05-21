@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,11 +8,14 @@
   <meta name="description" content="Tạo phòng bình chọn realtime với VoteRoom — nhanh, bảo mật, không cần đăng ký" />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
+
 <body>
   <div class="page">
     <nav class="navbar">
       <a href="/" class="logo"><span class="logo-icon">🗳️</span> VoteRoom</a>
-      <span class="badge" style="background:rgba(99,102,241,0.1);color:var(--clr-primary-2);border:1px solid rgba(99,102,241,0.3);">✨ Tạo Poll</span>
+      <span class="badge"
+        style="background:rgba(99,102,241,0.1);color:var(--clr-primary-2);border:1px solid rgba(99,102,241,0.3);">✨ Tạo
+        Poll</span>
     </nav>
 
     <main class="container" style="flex:1; padding-top:2rem; padding-bottom:3rem;">
@@ -19,15 +23,17 @@
       <!-- ── Success View ─────────────────────────────────── -->
       <div id="success-view" class="hidden">
         <div class="card card-gradient text-center mb-3">
-          <div style="font-size:3.5rem; margin-bottom:1rem; animation: pop-in 0.5s cubic-bezier(0.175,0.885,0.32,1.275);">🎉</div>
+          <div
+            style="font-size:3.5rem; margin-bottom:1rem; animation: pop-in 0.5s cubic-bezier(0.175,0.885,0.32,1.275);">
+            🎉</div>
           <h2 class="mb-2">Phòng đã được tạo!</h2>
           <p class="mb-3">Chia sẻ mã phòng này cho mọi người:</p>
           <div class="room-code-display">
             <div id="created-room-code" class="room-code-big">------</div>
           </div>
           <div class="flex gap-2 mt-2" style="justify-content:center; flex-wrap:wrap;">
-            <button id="btn-copy-code" class="btn btn-secondary" onclick="copyCode()">📋 Sao chép mã</button>
-            <button class="btn btn-secondary" onclick="copyLink()">🔗 Sao chép link</button>
+            <button id="btn-copy-code" class="btn btn-secondary">📋 Sao chép mã</button>
+            <button id="btn-copy-link" class="btn btn-secondary">🔗 Sao chép link</button>
           </div>
         </div>
         <div class="flex gap-2 mb-2" style="flex-wrap:wrap;">
@@ -35,7 +41,7 @@
           <a id="link-results" href="#" class="btn btn-secondary btn-lg" style="flex:1;">📊 Xem kết quả</a>
         </div>
         <div class="text-center">
-          <button class="btn btn-secondary btn-sm" onclick="resetForm()">➕ Tạo phòng mới</button>
+          <button id="btn-reset" class="btn btn-secondary btn-sm">➕ Tạo phòng mới</button>
         </div>
       </div>
 
@@ -43,7 +49,7 @@
       <div id="create-form">
         <div style="margin-bottom:1.75rem;">
           <h1 style="font-size:1.7rem; margin-bottom:0.4rem;">✨ Tạo phòng bình chọn</h1>
-          <p>Điền thông tin để tạo poll cho mọi người tham gia — miễn phí, realtime, bảo mật AES-256.</p>
+          <p>Điền thông tin để tạo poll cho mọi người tham gia</p>
         </div>
 
         <!-- Thông tin cơ bản -->
@@ -52,22 +58,19 @@
 
           <div class="form-group">
             <label for="inp-title">Câu hỏi / Tiêu đề poll *</label>
-            <input id="inp-title" class="input" type="text"
-              placeholder="Ví dụ: Ngôn ngữ lập trình bạn yêu thích nhất?" maxlength="200"
-              oninput="clearFieldError(this)" />
+            <input id="inp-title" class="input" type="text" placeholder="Ví dụ: Ngôn ngữ lập trình bạn yêu thích nhất?"
+              maxlength="200" oninput="clearFieldError(this)" />
             <span class="field-error hidden" id="err-title"></span>
           </div>
 
           <div class="form-group">
             <label for="inp-description">Mô tả (tùy chọn)</label>
-            <textarea id="inp-description" class="input" rows="2"
-              placeholder="Thêm mô tả cho câu hỏi..."></textarea>
+            <textarea id="inp-description" class="input" rows="2" placeholder="Thêm mô tả cho câu hỏi..."></textarea>
           </div>
 
           <div class="form-group" style="margin-bottom:0;">
             <label for="inp-host">Tên của bạn (Host) *</label>
-            <input id="inp-host" class="input" type="text"
-              placeholder="Tên host..." maxlength="50"
+            <input id="inp-host" class="input" type="text" placeholder="Tên host..." maxlength="50"
               oninput="clearFieldError(this)" />
             <span class="field-error hidden" id="err-host"></span>
           </div>
@@ -77,24 +80,25 @@
         <div class="card mb-3">
           <div class="flex justify-between items-center mb-3">
             <h3>🔘 Các lựa chọn *</h3>
-            <span id="option-count-badge" class="badge" style="background:rgba(99,102,241,0.1);color:var(--clr-primary-2);">2/10</span>
+            <span id="option-count-badge" class="badge"
+              style="background:rgba(99,102,241,0.1);color:var(--clr-primary-2);">2/10</span>
           </div>
 
           <div id="options-list">
             <div class="option-input-row">
               <span class="option-drag-handle">⠿</span>
               <input class="input option-input" type="text" placeholder="Lựa chọn 1" maxlength="100" />
-              <button class="btn btn-danger btn-sm remove-option-btn" onclick="removeOption(this)" disabled>✕</button>
+              <button class="btn btn-danger btn-sm remove-option-btn" type="button" disabled>✕</button>
             </div>
             <div class="option-input-row">
               <span class="option-drag-handle">⠿</span>
               <input class="input option-input" type="text" placeholder="Lựa chọn 2" maxlength="100" />
-              <button class="btn btn-danger btn-sm remove-option-btn" onclick="removeOption(this)" disabled>✕</button>
+              <button class="btn btn-danger btn-sm remove-option-btn" type="button" disabled>✕</button>
             </div>
           </div>
 
           <div class="flex items-center gap-2 mt-2">
-            <button id="btn-add-option" class="btn btn-secondary btn-sm" onclick="addOption()">+ Thêm lựa chọn</button>
+            <button id="btn-add-option" class="btn btn-secondary btn-sm" type="button">+ Thêm lựa chọn</button>
             <span class="text-sm text-muted">Tối đa 10 lựa chọn</span>
           </div>
           <span class="field-error hidden" id="err-options"></span>
@@ -131,7 +135,8 @@
             </label>
           </div>
           <div id="custom-time-wrap" class="custom-time-wrap hidden">
-            <label style="font-size:0.88rem; color:var(--clr-text-2); text-transform:none; letter-spacing:0;">Số phút:</label>
+            <label style="font-size:0.88rem; color:var(--clr-text-2); text-transform:none; letter-spacing:0;">Số
+              phút:</label>
             <input id="inp-custom-minutes" type="number" min="1" max="1440" placeholder="60" />
             <span class="text-sm text-muted">phút (tối đa 1440)</span>
           </div>
@@ -139,7 +144,7 @@
 
         <div id="create-error" class="alert alert-error hidden"></div>
 
-        <button id="btn-create" class="btn btn-primary btn-lg btn-block" onclick="handleCreate()">
+        <button id="btn-create" class="btn btn-primary btn-lg btn-block">
           <span id="btn-create-text">🚀 Tạo phòng ngay</span>
           <div id="btn-create-spinner" class="spinner hidden"></div>
         </button>
@@ -149,8 +154,16 @@
 
   <!-- Inline field-error style -->
   <style>
-    .field-error { font-size: 0.8rem; color: var(--clr-danger); margin-top: 0.25rem; }
-    .input.error { border-color: var(--clr-danger); box-shadow: 0 0 0 3px rgba(239,68,68,0.15); }
+    .field-error {
+      font-size: 0.8rem;
+      color: var(--clr-danger);
+      margin-top: 0.25rem;
+    }
+
+    .input.error {
+      border-color: var(--clr-danger);
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+    }
   </style>
 
   <script src="/js/api.js"></script>
@@ -165,7 +178,6 @@
         });
         radio.checked = true;
         radio.closest('label').classList.add('selected');
-        // Hiện/ẩn custom input
         const customWrap = document.getElementById('custom-time-wrap');
         customWrap.classList.toggle('hidden', radio.value !== 'custom');
       });
@@ -181,7 +193,7 @@
       row.innerHTML = `
         <span class="option-drag-handle">⠿</span>
         <input class="input option-input" type="text" placeholder="Lựa chọn ${count + 1}" maxlength="100" />
-        <button class="btn btn-danger btn-sm remove-option-btn" onclick="removeOption(this)">✕</button>`;
+        <button class="btn btn-danger btn-sm remove-option-btn" type="button">✕</button>`;
       list.appendChild(row);
       updateOptionUI();
       row.querySelector('input').focus();
@@ -191,7 +203,9 @@
       const list = document.getElementById('options-list');
       if (list.querySelectorAll('.option-input-row').length <= 2) return;
       const row = btn.closest('.option-input-row');
-      row.classList.add('removing');
+      row.style.opacity = '0';
+      row.style.transform = 'translateX(-10px)';
+      row.style.transition = 'opacity 0.2s, transform 0.2s';
       setTimeout(() => { row.remove(); updateOptionUI(); }, 200);
     }
 
@@ -206,10 +220,17 @@
       document.getElementById('err-options').classList.add('hidden');
     }
 
+    // ── Event listeners ──────────────────────────────────────────
+    document.getElementById('btn-add-option').addEventListener('click', addOption);
+    document.getElementById('options-list').addEventListener('click', function (e) {
+      const btn = e.target.closest('.remove-option-btn');
+      if (btn) removeOption(btn);
+    });
+
     // ── Validation helpers ─────────────────────────────────────────
     function showFieldError(inputId, errId, msg) {
       const input = document.getElementById(inputId);
-      const err   = document.getElementById(errId);
+      const err = document.getElementById(errId);
       input.classList.add('error');
       err.textContent = msg;
       err.classList.remove('hidden');
@@ -223,17 +244,19 @@
       if (errEl) errEl.classList.add('hidden');
     }
 
+    document.getElementById('inp-title').addEventListener('input', function () { clearFieldError(this); });
+    document.getElementById('inp-host').addEventListener('input', function () { clearFieldError(this); });
+
     // ── Create handler ─────────────────────────────────────────────
     async function handleCreate() {
-      const title       = document.getElementById('inp-title').value.trim();
+      const title = document.getElementById('inp-title').value.trim();
       const description = document.getElementById('inp-description').value.trim();
-      const host_name   = document.getElementById('inp-host').value.trim();
-      const options     = [...document.querySelectorAll('.option-input')]
-                            .map((i) => i.value.trim()).filter(Boolean);
-      const timeRadio   = document.querySelector('input[name="time"]:checked');
+      const host_name = document.getElementById('inp-host').value.trim();
+      const options = [...document.querySelectorAll('.option-input')]
+        .map((i) => i.value.trim()).filter(Boolean);
+      const timeRadio = document.querySelector('input[name="time"]:checked');
       let expires_minutes = null;
 
-      // Resolve time
       if (timeRadio?.value === 'custom') {
         const custom = parseInt(document.getElementById('inp-custom-minutes').value);
         if (!custom || custom < 1 || custom > 1440) {
@@ -246,7 +269,6 @@
         expires_minutes = parseInt(timeRadio.value);
       }
 
-      // Validate
       document.getElementById('create-error').classList.add('hidden');
       if (!title) { showFieldError('inp-title', 'err-title', 'Vui lòng nhập tiêu đề câu hỏi'); return; }
       if (!host_name) { showFieldError('inp-host', 'err-host', 'Vui lòng nhập tên host'); return; }
@@ -262,7 +284,7 @@
         const data = await API.createRoom({ title, description, host_name, options, expires_minutes });
         createdRoomCode = data.room.room_code;
         document.getElementById('created-room-code').textContent = createdRoomCode;
-        document.getElementById('link-vote').href    = `/vote.html?code=${createdRoomCode}`;
+        document.getElementById('link-vote').href = `/vote.html?code=${createdRoomCode}`;
         document.getElementById('link-results').href = `/results.html?code=${createdRoomCode}`;
         document.getElementById('create-form').classList.add('hidden');
         document.getElementById('success-view').classList.remove('hidden');
@@ -276,6 +298,8 @@
       }
     }
 
+    document.getElementById('btn-create').addEventListener('click', handleCreate);
+
     function copyCode() {
       navigator.clipboard.writeText(createdRoomCode).then(() => {
         const btn = document.getElementById('btn-copy-code');
@@ -287,16 +311,18 @@
     function copyLink() {
       const link = `${location.origin}/vote.html?code=${createdRoomCode}`;
       navigator.clipboard.writeText(link).then(() => {
-        const btns = document.querySelectorAll('#success-view .btn-secondary');
-        const btn = btns[1];
-        if (btn) { btn.textContent = '✅ Đã sao chép link!'; setTimeout(() => btn.textContent = '🔗 Sao chép link', 2000); }
+        const btn = document.getElementById('btn-copy-link');
+        btn.textContent = '✅ Đã sao chép link!';
+        setTimeout(() => btn.textContent = '🔗 Sao chép link', 2000);
       });
     }
 
-    function resetForm() {
+    document.getElementById('btn-copy-code').addEventListener('click', copyCode);
+    document.getElementById('btn-copy-link').addEventListener('click', copyLink);
+    document.getElementById('btn-reset').addEventListener('click', () => {
       document.getElementById('create-form').classList.remove('hidden');
       document.getElementById('success-view').classList.add('hidden');
-    }
+    });
 
     function setLoading(on) {
       const btn = document.getElementById('btn-create');
@@ -304,6 +330,10 @@
       document.getElementById('btn-create-text').classList.toggle('hidden', on);
       document.getElementById('btn-create-spinner').classList.toggle('hidden', !on);
     }
+
+    // Khởi tạo UI khi trang load
+    updateOptionUI();
   </script>
 </body>
+
 </html>

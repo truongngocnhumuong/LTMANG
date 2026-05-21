@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
+    "open": "node -e \"setTimeout(()=>{const {exec}=require('child_process');exec('start http://localhost:3000')},2000)\"",
     "migrate": "node src/db/migrations.js",
     "seed": "node src/db/seed.js"
   },

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,6 +8,7 @@
   <meta name="description" content="Hệ thống bình chọn realtime bảo mật với WebSocket và AES-256" />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
+
 <body>
   <div class="page">
     <nav class="navbar">
@@ -17,11 +19,12 @@
     <main class="container" style="flex:1; padding-top:3rem; padding-bottom:3rem;">
       <!-- Hero -->
       <div class="text-center mb-4">
-        <h1 style="background:var(--gradient-brand);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
+        <h1
+          style="background:var(--gradient-brand);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">
           Bình Chọn Realtime
         </h1>
         <p class="mt-2" style="font-size:1.1rem; max-width:480px; margin:0.75rem auto 0;">
-          Tạo phòng bình chọn ngay lập tức. Kết quả cập nhật realtime qua WebSocket, bảo mật bằng AES-256.
+          Tạo phòng bình chọn ngay lập tức
         </p>
       </div>
 
@@ -30,14 +33,12 @@
         <h2 class="mb-2" style="font-size:1.2rem;">🔑 Tham gia phòng</h2>
         <div class="form-group">
           <label for="input-room-code">Mã phòng (6 ký tự)</label>
-          <input id="input-room-code" class="input" type="text"
-            placeholder="Nhập mã phòng... ví dụ: A3K9ZX"
+          <input id="input-room-code" class="input" type="text" placeholder="Nhập mã phòng... ví dụ: A3K9ZX"
             maxlength="6" style="text-transform:uppercase; letter-spacing:0.15em; font-size:1.1rem;" />
         </div>
         <div class="form-group">
           <label for="input-nickname">Nickname của bạn</label>
-          <input id="input-nickname" class="input" type="text"
-            placeholder="Nhập nickname..." maxlength="50" />
+          <input id="input-nickname" class="input" type="text" placeholder="Nhập nickname..." maxlength="50" />
         </div>
         <div id="join-error" class="alert alert-error hidden"></div>
         <button id="btn-join" class="btn btn-primary btn-lg btn-block">
@@ -61,27 +62,11 @@
         </a>
       </div>
 
-      <!-- Feature highlights -->
-      <div class="mt-4" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:1rem;">
-        <div class="card text-center" style="padding:1.25rem;">
-          <div style="font-size:2rem; margin-bottom:0.5rem;">⚡</div>
-          <div style="font-weight:600; font-size:0.9rem;">Realtime</div>
-          <div class="text-muted text-sm">Kết quả hiện ngay qua WebSocket</div>
-        </div>
-        <div class="card text-center" style="padding:1.25rem;">
-          <div style="font-size:2rem; margin-bottom:0.5rem;">🔒</div>
-          <div style="font-weight:600; font-size:0.9rem;">AES-256</div>
-          <div class="text-muted text-sm">Vote được mã hóa trước khi gửi</div>
-        </div>
-        <div class="card text-center" style="padding:1.25rem;">
-          <div style="font-size:2rem; margin-bottom:0.5rem;">👥</div>
-          <div style="font-weight:600; font-size:0.9rem;">Đa người dùng</div>
-          <div class="text-muted text-sm">Hỗ trợ 100+ người cùng lúc</div>
-        </div>
-      </div>
+
     </main>
 
-    <footer style="text-align:center; padding:1.5rem; color:var(--clr-text-3); font-size:0.82rem; border-top:1px solid var(--clr-border);">
+    <footer
+      style="text-align:center; padding:1.5rem; color:var(--clr-text-3); font-size:0.82rem; border-top:1px solid var(--clr-border);">
       Môn Lập Trình Mạng · VoteRoom v1.0
     </footer>
   </div>
@@ -143,4 +128,5 @@
     }
   </script>
 </body>
+
 </html>

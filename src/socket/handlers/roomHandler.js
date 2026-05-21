@@ -4,6 +4,7 @@ const { getRoomByCode } = require('../../services/roomService');
 const { getSessionByToken } = require('../../services/sessionService');
 const { getVoteCounts } = require('../../services/voteService');
 const { socketJoinRateLimit } = require('../../middleware/rateLimiter');
+const { query } = require('../../db');
 
 /**
  * Đăng ký các event handlers liên quan đến quản lý phòng
@@ -70,11 +71,19 @@ function registerRoomHandlers(socket, io) {
 
       // ── Gửi kết quả hiện tại cho người mới vào ─────────────────────────
       const results = await getVoteCounts(room.id);
-      const roomSockets = await io.in(sanitizedCode).fetchSockets();
+
+      // Dùng DB session count (tổng người đã join) thay vì socket count
+      // vì socket count chỉ tính người đang online, không phản ánh đúng thực tế
+      const sessionCountRows = await query(
+        'SELECT COUNT(*)::int AS count FROM sessions WHERE room_id = $1',
+        [room.id]
+      );
+      const participantCount = sessionCountRows[0].count;
+
       const joinedResponse = {
         success: true,
         room_code: sanitizedCode,
-        participant_count: roomSockets.length,
+        participant_count: participantCount,
         current_results: results,
         has_voted: session.has_voted,
       };
@@ -85,7 +94,7 @@ function registerRoomHandlers(socket, io) {
       // ── Thông báo cho người khác trong phòng ──────────────────────────
       socket.to(sanitizedCode).emit('participant_joined', {
         nickname: session.nickname,
-        participant_count: roomSockets.length,
+        participant_count: participantCount,
       });
     } catch (err) {
       console.error('[Room] Lỗi join_room:', err.message);
@@ -120,11 +129,19 @@ function registerRoomHandlers(socket, io) {
     if (roomCode) {
       console.log(`[Room] ${nickname || socket.id} ngắt kết nối khỏi phòng ${roomCode}`);
       try {
-        // Tính số người còn lại sau khi socket rời đi
-        const remaining = await io.in(roomCode).fetchSockets();
+        // Dùng DB session count để participant_count không giảm khi ai đó offline tạm
+        const room = await require('../../services/roomService').getRoomByCode(roomCode);
+        let participantCount = 0;
+        if (room) {
+          const rows = await query(
+            'SELECT COUNT(*)::int AS count FROM sessions WHERE room_id = $1',
+            [room.id]
+          );
+          participantCount = rows[0].count;
+        }
         socket.to(roomCode).emit('participant_left', {
           nickname: nickname || 'Người dùng ẩn danh',
-          participant_count: remaining.length,
+          participant_count: participantCount,
         });
       } catch {
         // Ignore nếu io đã shutdown
